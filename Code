@@ -1,0 +1,80 @@
+import rclpy
+from rclpy.node import Node
+from turtlesim.srv import TeleportAbsolute, SetPen
+
+class RobotFace(Node):
+
+    def __init__(self):
+        super().__init__('robot_face')
+
+        self.tp = self.create_client(TeleportAbsolute, '/turtle1/teleport_absolute')
+        self.pen_client = self.create_client(SetPen, '/turtle1/set_pen')
+
+        while not self.tp.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info("Waiting for teleport...")
+        while not self.pen_client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info("Waiting for pen...")
+
+        self.draw()
+
+    # ---------------- PEN ----------------
+    def pen(self, off):
+        req = SetPen.Request()
+        req.off = off
+        future = self.pen_client.call_async(req)
+        rclpy.spin_until_future_complete(self, future)
+
+    # ---------------- MOVE ----------------
+    def goto(self, x, y):
+        req = TeleportAbsolute.Request()
+        req.x = float(x)
+        req.y = float(y)
+        req.theta = 0.0
+        future = self.tp.call_async(req)
+        rclpy.spin_until_future_complete(self, future)
+
+    # ---------------- DRAW LINE ----------------
+    def draw_line(self, x1, y1, x2, y2):
+        self.pen(1)      # lift pen
+        self.goto(x1, y1)
+        self.pen(0)      # put pen down
+        self.goto(x2, y2)
+
+    # ---------------- DRAW SQUARE ----------------
+    def draw_square(self, x, y, size):
+        self.draw_line(x, y, x+size, y)
+        self.draw_line(x+size, y, x+size, y+size)
+        self.draw_line(x+size, y+size, x, y+size)
+        self.draw_line(x, y+size, x, y)
+
+    # ---------------- MAIN DRAW ----------------
+    def draw(self):
+
+        # HEAD
+        self.draw_square(4, 4, 3)
+
+        # LEFT EAR (center aligned)
+        self.draw_square(3.2, 5.2, 0.8)
+
+        # RIGHT EAR
+        self.draw_square(7.0, 5.2, 0.8)
+
+        # LEFT EYE
+        self.draw_square(4.8, 6.5, 0.5)
+
+        # RIGHT EYE
+        self.draw_square(6.0, 6.5, 0.5)
+
+        # MOUTH
+        self.draw_line(4.8, 4.8, 6.2, 4.8)
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = RobotFace()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()
